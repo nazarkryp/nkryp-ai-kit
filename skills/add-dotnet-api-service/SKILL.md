@@ -69,8 +69,13 @@ bullet in `.agents/SOLUTION.md`. Apply that difference to the solution's file an
 else in the solution's file. A file with no `old/` copy is new for this solution: compare it with the
 solution's file.
 
-Ask for each file with two options, "Apply (Recommended)" and "Skip", with the change in the `preview`
-of "Apply".
+Show the change of each file in a chat message, under the file name. Then ask for each file with two
+options, "Apply (Recommended)" and "Skip":
+
+- When you have a tool that shows a message before the turn ends (for example `send_to_user` in T3
+  Code), send the changes with it. Then ask with `AskUserQuestion` and leave `preview` empty.
+- When you have no such tool, put the numbered options under the changes, then end the turn and wait
+  for the answer.
 
 Completion criterion: each listed file is applied or skipped by the user.
 

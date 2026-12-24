@@ -76,8 +76,15 @@ The script writes a root file only when the root folder does not have it. It lis
 exists under "Root files to merge" and writes the kit's version to `<staging>/new/<file>`. For each of
 these files, add the kit's text that the root file does not have yet, and keep the rest of the root
 file. In `.agents/INSTRUCTIONS.md`, the lines that point to this solution's `.agents/` files are the
-minimum. Ask for each file with two options, "Apply (Recommended)" and "Skip", with the change in the
-`preview` of "Apply".
+minimum.
+
+Show the change of each file in a chat message, under the file name. Then ask for each file with two
+options, "Apply (Recommended)" and "Skip":
+
+- When you have a tool that shows a message before the turn ends (for example `send_to_user` in T3
+  Code), send the changes with it. Then ask with `AskUserQuestion` and leave `preview` empty.
+- When you have no such tool, put the numbered options under the changes, then end the turn and wait
+  for the answer.
 
 Completion criterion: the script printed the summary, the folder has `<Name>.slnx`, and each root file
 to merge is applied or skipped by the user.

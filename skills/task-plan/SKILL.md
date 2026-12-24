@@ -1,0 +1,108 @@
+---
+name: task-plan
+description: Plan a feature as slices of small tasks with checkpoints, saved in docs/plans, or continue a saved plan.
+disable-model-invocation: true
+argument-hint: "<feature> | continue <feature>"
+---
+
+# Task plan
+
+Arguments: `$ARGUMENTS`. When this shows a placeholder, use the text that the user wrote after the skill name.
+
+- No arguments: ask in chat what to plan, as plain text. List each plan in `docs/plans/` that has unchecked tasks, so the user can continue one. End the turn. Read nothing else and plan nothing until the user answers.
+- `continue` without a feature: ask in chat the same way which plan to continue.
+- `continue <feature>`: go to **Continue a plan**.
+- Any other text: go to **New plan**.
+
+The plan file is `docs/plans/<feature>.md`, with `<feature>` in kebab-case. One file holds one plan.
+
+The **dispatch skill** is `dispatch-agents`, or `dispatch-agents-light` / `dispatch-agents-pro` when the user loaded one.
+
+Where a step names `AskUserQuestion` and your agent has no such tool, ask in the chat: number the options, put the recommended option first, then end the turn and wait for the answer.
+
+## New plan
+
+1. **Scope.** Read only the files the request names, one similar feature as an example, and the contracts the feature calls. Ask every unknown with `AskUserQuestion`. The step is done when no question is open.
+2. **Existing plan.** Look for `docs/plans/<feature>.md`. If it exists and has unchecked tasks, update it in place. Keep its checked tasks.
+3. **Slices.** Split the feature into slices. A slice is one behaviour the user can see in the app. Order the slices so the riskiest one comes first.
+4. **Tasks.** Split each slice into tasks in this order:
+   - **Contract**: the types and endpoints that the layers share, every copy of them, and the docs that record them. Skip it when the slice keeps the contract.
+   - **Layer**: one task per layer that uses the contract (for example server, then client). Add a test only for risky behaviour.
+
+   Each task touches 5 files or fewer. Split a larger task by feature folder. Mark tasks `parallel` by the track rules in the dispatch skill. The layer tasks of one slice are `parallel` after its contract.
+5. **Checkpoints.** Put one checkpoint after each slice. Use the checkpoint template below.
+6. **Approval.** Write the full plan as a chat message. Ask two questions about it: the approval, and how the plan runs: **Subagents** (the dispatch skill) or **Main agent only**. Recommend the option that the plan supports: two or more tasks that can run at the same time favour Subagents; a few small tasks in one layer favour Main agent only.
+   - When you have a tool that shows a message before the turn ends (for example `send_to_user` in T3 Code), send the plan with it. Then ask both questions in one `AskUserQuestion` call. Give each option a label and one sentence, and leave `preview` empty.
+   - When you have no such tool, put both questions under the plan with numbered options, then end the turn and wait for the answer.
+
+   After the approval, write `docs/plans/<feature>.md` with the plan file template. The step is done when the file matches the approved plan.
+7. **Next action.** Give the path of the plan file and one line about the first tasks. Then offer the next action with `AskUserQuestion`: "Continue now (Recommended)" runs **Continue a plan** for this plan in the same session; "Stop here" ends the turn. The step is done when the user picks an option.
+
+## Continue a plan
+
+1. Read `docs/plans/<feature>.md`. Use its Execution line. For a plan without the line, ask once with `AskUserQuestion` (the same two options as in New plan, step 6) and write the answer into the file. When the user names the other mode for this run, use it and update the line.
+2. Take every unchecked task whose dependencies are checked.
+3. With `subagents`: hand the ready tasks to the dispatch skill. Each task's **Files** list is its owner list, and its **Approach** line goes into the brief. With `main agent`: implement each task yourself, one at a time. Run each task's check. Tick each box in the plan file.
+4. Continue until every task is checked. At a checkpoint, run its automatic checks and continue. Leave "User tested the slice by hand" open.
+5. At the end, report each slice: its result, the plan fixes you made, and the steps for the user's hand test.
+6. Offer the next action with `AskUserQuestion`, for example: "I tested it, mark the hand test done", "I found a problem", "Stop here". The step is done when the user picks an option.
+
+A small fix inside the approved design (a file moves to another task, a task grows past 5 files): make it, note it in the plan file, and list it in the final report. A change of behaviour or scope: stop, propose the change, and wait for approval.
+
+## Checks
+
+| Part | Check |
+|---|---|
+| Task | The build command for its layer, from the project instructions. |
+| Checkpoint | The tests that cover the changed layers, once, as the project instructions describe. |
+| Checkpoint | The user tests the slice by hand. |
+
+The dispatch skill decides who writes and who reviews high-risk tasks.
+
+## Task template
+
+```markdown
+### Task N: <short title> — <contract | layer name>
+
+- [ ] Done
+- **Goal:** one sentence.
+- **Approach:** the existing code to copy, where the logic goes, and the decisions that apply.
+- **Acceptance criteria:** at most 3, each one testable.
+- **Check:** the command from the Checks table, or the manual step.
+- **Depends on:** task numbers, or "none". Add `parallel` when it applies.
+- **Files:** the paths the task creates or changes.
+```
+
+## Checkpoint template
+
+```markdown
+### Checkpoint: <slice name>
+
+- [ ] Builds pass
+- [ ] Tests for the changed layers pass
+- [ ] User tested the slice by hand
+```
+
+## Plan file template
+
+```markdown
+# Plan: <feature>
+
+Execution: subagents | main agent
+
+## Goal
+One paragraph: what the user can do when the plan is done.
+
+## Decisions
+- <decision>: <reason>
+
+## Slice 1: <behaviour>
+<tasks, then the checkpoint>
+
+## Slice 2: <behaviour>
+<tasks, then the checkpoint>
+
+## Risks
+| Risk | Impact | Mitigation |
+|---|---|---|
+```

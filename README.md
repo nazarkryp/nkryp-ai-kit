@@ -17,6 +17,7 @@ same name, and the plugin holds all skills.
 | [`dispatch-agents-light`](skills/dispatch-agents-light/SKILL.md) | Variant for small or mechanical work: workers choose the approach, a reviewer checks high-risk tasks. Manual only. |
 | [`dispatch-agents-pro`](skills/dispatch-agents-pro/SKILL.md) | Variant for long plans and risky work: the lead only decides and reviews, workers write all code. Manual only. |
 | [`mockups`](skills/mockups/SKILL.md) | Builds one HTML page that shows the current UI and three design options as working copies, before the app code changes. |
+| [`task-plan`](skills/task-plan/SKILL.md) | Plans a feature as slices of small tasks with checkpoints, saves the plan in `docs/plans`, and continues a saved plan. Manual only. |
 
 ## Install
 

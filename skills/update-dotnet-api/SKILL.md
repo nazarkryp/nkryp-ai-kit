@@ -70,9 +70,14 @@ for the user.
 ## 4. Update with approval
 
 For each file with a kit change, write the proposed result: the rendered file with the user text put
-back. Ask for each file with two options: "Apply (Recommended)" and "Skip". Put a short list of the
-kit changes in the `preview` of the "Apply" option. Ask about a file that is missing in the rendered
-folder (the kit no longer has it) with the options "Keep (Recommended)" and "Delete".
+back. Show a short list of the kit changes of each file in a chat message, under the file name. Then ask
+for each file with two options, "Apply (Recommended)" and "Skip". Ask about a file that is missing in the
+rendered folder (the kit no longer has it) with the options "Keep (Recommended)" and "Delete".
+
+- When you have a tool that shows a message before the turn ends (for example `send_to_user` in T3
+  Code), send the changes with it. Then ask with `AskUserQuestion` and leave `preview` empty.
+- When you have no such tool, put the numbered options under the changes, then end the turn and wait
+  for the answer.
 
 Write the approved files. Then set `kitVersion` in `.agents/setup.json` to the new version.
 
