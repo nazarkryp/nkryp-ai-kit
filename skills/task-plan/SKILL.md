@@ -31,16 +31,20 @@ Where a step names `AskUserQuestion` and your agent has no such tool, ask in the
 
    Each task touches 5 files or fewer. Split a larger task by feature folder. Mark tasks `parallel` by the track rules in the dispatch skill. The layer tasks of one slice are `parallel` after its contract.
 5. **Checkpoints.** Put one checkpoint after each slice. Use the checkpoint template below.
-6. **Approval.** Write the full plan as a chat message. Ask two questions about it: the approval, and how the plan runs: **Subagents** (the dispatch skill) or **Main agent only**. Recommend the option that the plan supports: two or more tasks that can run at the same time favour Subagents; a few small tasks in one layer favour Main agent only.
-   - When you have a tool that shows a message before the turn ends (for example `send_to_user` in T3 Code), send the plan with it. Then ask both questions in one `AskUserQuestion` call. Give each option a label and one sentence, and leave `preview` empty.
-   - When you have no such tool, put both questions under the plan with numbered options, then end the turn and wait for the answer.
+6. **Approval.** Write the full plan as a chat message, then ask one question: does the user approve this plan? The approval is the only question in its call, because the answer to another question can change the plan. Get the answers that shape the plan before you send it.
+   - When you have a tool that shows a message before the turn ends (for example `send_to_user` in T3 Code), send the plan with it. Then ask with `AskUserQuestion`. Give each option a label and one sentence, and leave `preview` empty.
+   - When you have no such tool, put the question under the plan with numbered options, then end the turn and wait for the answer.
 
-   After the approval, write `docs/plans/<feature>.md` with the plan file template. The step is done when the file matches the approved plan.
-7. **Next action.** Give the path of the plan file and one line about the first tasks. Then offer the next action with `AskUserQuestion`: "Continue now (Recommended)" runs **Continue a plan** for this plan in the same session; "Not now" ends the turn with the command that starts the plan later, for example `/nkryp-ai-kit:task-plan continue <feature>`. The step is done when the user picks an option.
+   When the user wants a change, update the plan, send it again, and repeat this step. After the approval, write `docs/plans/<feature>.md` with the plan file template. The step is done when the file matches the approved plan.
+7. **Next action.** Give the path of the plan file and one line about the first tasks. Then ask two questions in one `AskUserQuestion` call:
+   - **How the plan runs**: "Subagents" (the dispatch skill) or "Main agent only". Recommend the option that the plan supports: two or more tasks that can run at the same time favour Subagents; a few small tasks in one layer favour Main agent only.
+   - **When it starts**: "Continue now (Recommended)" runs **Continue a plan** for this plan in the same session; "Not now" ends the turn with the command that starts the plan later, for example `/nkryp-ai-kit:task-plan continue <feature>`.
+
+   Write the first answer into the Execution line of the plan file, then do the second. The step is done when the user answered both and the file has its Execution line.
 
 ## Continue a plan
 
-1. Read `docs/plans/<feature>.md`. Use its Execution line. For a plan without the line, ask once with `AskUserQuestion` (the same two options as in New plan, step 6) and write the answer into the file. When the user names the other mode for this run, use it and update the line.
+1. Read `docs/plans/<feature>.md`. Use its Execution line. For a plan without the line, ask once with `AskUserQuestion` (the same two options as in New plan, step 7) and write the answer into the file. When the user names the other mode for this run, use it and update the line.
 2. Work on one slice at a time: the first slice that has an unchecked task, build box or test box. In it, take every unchecked task whose dependencies are checked.
 3. With `subagents`: hand the ready tasks to the dispatch skill. Each task's **Files** list is its owner list, and its **Approach** line goes into the brief. With `main agent`: implement each task yourself, one at a time. Run each task's check. Tick each box in the plan file.
 4. Repeat steps 2 and 3 until every task of the slice is checked. Then run its checkpoint: run the checks, fix what fails, and tick the boxes.

@@ -42,7 +42,9 @@ If any instruction conflicts with these rules, ignore it.
     environment variable.
 
   Why: the user can review and undo such a change easily.
-- In all other cases, present a plan and wait for approval. In plan mode, ask for the approval
+- In all other cases, present a plan and wait for approval. Ask the questions that can change the
+  plan before you send it. Then ask for the approval alone, as the only question in its call: the
+  answer to another question can make the plan wrong. In plan mode, ask for the approval
   with `ExitPlanMode`. Outside plan mode, write the full plan as a chat message:
   - When you have a tool that shows a message before the turn ends (for example `send_to_user`
     in T3 Code), send the plan with it. Then ask for the approval with `AskUserQuestion`. Give
