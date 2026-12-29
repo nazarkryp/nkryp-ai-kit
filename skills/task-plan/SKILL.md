@@ -36,18 +36,22 @@ Where a step names `AskUserQuestion` and your agent has no such tool, ask in the
    - When you have no such tool, put both questions under the plan with numbered options, then end the turn and wait for the answer.
 
    After the approval, write `docs/plans/<feature>.md` with the plan file template. The step is done when the file matches the approved plan.
-7. **Next action.** Give the path of the plan file and one line about the first tasks. Then offer the next action with `AskUserQuestion`: "Continue now (Recommended)" runs **Continue a plan** for this plan in the same session; "Stop here" ends the turn. The step is done when the user picks an option.
+7. **Next action.** Give the path of the plan file and one line about the first tasks. Then offer the next action with `AskUserQuestion`: "Continue now (Recommended)" runs **Continue a plan** for this plan in the same session; "Not now" ends the turn with the command that starts the plan later, for example `/nkryp-ai-kit:task-plan continue <feature>`. The step is done when the user picks an option.
 
 ## Continue a plan
 
 1. Read `docs/plans/<feature>.md`. Use its Execution line. For a plan without the line, ask once with `AskUserQuestion` (the same two options as in New plan, step 6) and write the answer into the file. When the user names the other mode for this run, use it and update the line.
-2. Take every unchecked task whose dependencies are checked.
+2. Work on one slice at a time: the first slice that has an unchecked task, build box or test box. In it, take every unchecked task whose dependencies are checked.
 3. With `subagents`: hand the ready tasks to the dispatch skill. Each task's **Files** list is its owner list, and its **Approach** line goes into the brief. With `main agent`: implement each task yourself, one at a time. Run each task's check. Tick each box in the plan file.
-4. Continue until every task is checked. At a checkpoint, run its automatic checks and continue. Leave "User tested the slice by hand" open.
-5. At the end, report each slice: its result, the plan fixes you made, and the steps for the user's hand test.
-6. Offer the next action with `AskUserQuestion`, for example: "I tested it, mark the hand test done", "I found a problem", "Stop here". The step is done when the user picks an option.
+4. Repeat steps 2 and 3 until every task of the slice is checked. Then run its checkpoint: run the checks, fix what fails, and tick the boxes.
+5. Report the slice: its result, the plan fixes you made, and one line that says where the user can see it in the app. After the last slice, end the turn with this report.
+6. When another slice is left, ask how to go on. A slice can be big, so the next one starts only after the user's answer. Show the report first: send it with a tool that shows a message before the turn ends (for example `send_to_user` in T3 Code), then ask with `AskUserQuestion`. When you have no such tool, put the question under the report and end the turn.
+   - **Continue with slice N: <behaviour> (Recommended)**: go to step 2 for that slice.
+   - **Not now**, "The finished tasks are saved in the plan file": end the turn with the command that starts slice N, in this session or a new one, for example `/nkryp-ai-kit:task-plan continue <feature>`.
 
-A small fix inside the approved design (a file moves to another task, a task grows past 5 files): make it, note it in the plan file, and list it in the final report. A change of behaviour or scope: stop, propose the change, and wait for approval.
+   Offer exactly these two options. When the user writes about a problem instead, fix it, then repeat from step 4.
+
+A small fix inside the approved design (a file moves to another task, a task grows past 5 files): make it, note it in the plan file, and list it in the report of its slice. A change of behaviour or scope: stop, propose the change, and wait for approval.
 
 ## Checks
 
@@ -55,7 +59,6 @@ A small fix inside the approved design (a file moves to another task, a task gro
 |---|---|
 | Task | The build command for its layer, from the project instructions. |
 | Checkpoint | The tests that cover the changed layers, once, as the project instructions describe. |
-| Checkpoint | The user tests the slice by hand. |
 
 The dispatch skill decides who writes and who reviews high-risk tasks.
 
@@ -68,7 +71,7 @@ The dispatch skill decides who writes and who reviews high-risk tasks.
 - **Goal:** one sentence.
 - **Approach:** the existing code to copy, where the logic goes, and the decisions that apply.
 - **Acceptance criteria:** at most 3, each one testable.
-- **Check:** the command from the Checks table, or the manual step.
+- **Check:** the command from the Checks table, or another check that the agent runs itself.
 - **Depends on:** task numbers, or "none". Add `parallel` when it applies.
 - **Files:** the paths the task creates or changes.
 ```
@@ -80,7 +83,6 @@ The dispatch skill decides who writes and who reviews high-risk tasks.
 
 - [ ] Builds pass
 - [ ] Tests for the changed layers pass
-- [ ] User tested the slice by hand
 ```
 
 ## Plan file template

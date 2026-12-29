@@ -28,8 +28,11 @@ skills too.
 
 `dispatch-agents`, `dispatch-agents-light` and `dispatch-agents-pro` are three variants of one skill.
 The light and pro variants replace the base skill for the session. Keep their shared parts the same in
-all three files: the track rules, the brief fields, the report shape and the "Other agents" block.
-A change to one of these parts is a change to all three files.
+all three files: the track rules, the brief fields, the report shape, the tier table with its rules, and
+the "Outside Claude Code" block. A change to one of these parts is a change to all three files.
+
+Name a model only in the tier table. All other text names a tier (small, standard, strong), so that a
+new model or a new agent changes only that table.
 
 ### setup-dotnet-api
 

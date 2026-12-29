@@ -1,70 +1,82 @@
 ---
 name: dispatch-agents-light
-description: Light dispatch — workers choose the approach inside their task, sonnet writes all code, a reviewer checks high-risk tasks. For small or mechanical work.
+description: Light dispatch — workers choose the approach inside their task, a mid-tier model writes all code, a reviewer checks high-risk tasks. For small or mechanical work.
 disable-model-invocation: true
 ---
 
 # Dispatch agents — light
 
-This skill replaces `dispatch-agents` for the rest of the session. Where a skill or instruction names `dispatch-agents`, use this skill. When a plan gives an Approach line for a task, copy it into the brief's facts.
+This skill replaces `dispatch-agents` for the rest of the session. Where a skill or instruction names `dispatch-agents`, use this skill.
 
-A subagent knows only its brief and the instruction files it loads. You write all other context.
+Use the plan's Approach line when it gives one. Otherwise let the worker choose the approach within its task.
 
 ## 1. Split the work into tracks
 
 A **track** is one unit of work with one goal and its own files.
 
 - Group by cause, not by symptom. Failures that can share a cause are one track: a fix for one can fix the others.
-- When the cause is unknown, run one investigation track first. Split after you know the cause.
-- Read-only tracks (search, research, review) can run in parallel with any track.
-- Give each writing track an **owner list**: the files only it may change. Two tracks never share a file.
-- Run at most one writing track per build unit (one project, package, or app) at a time. Two tracks in one build unit write the same build output.
-- Give each shared generated file (a migration snapshot, a lock file, a generated client) to one track.
+- Investigate an unknown cause in one track. Split the fix after you know the cause.
+- Run independent searches, research and reviews in parallel when they use separate resources.
+- Give each writing track an **owner list** of files it may change. Assign each file to one track, including files the lead edits.
+- Give each build unit, generated file and shared runtime resource to one track at a time. This includes checks that use the same database, dev-server port or test container.
 - A track that needs the result of another track waits until that track reports.
-- Do a track yourself when its brief costs more than the work.
-- Agents work in the shared working tree. A worktree starts from the default branch and does not have uncommitted work.
+- Do a track yourself when your role permits it and its brief costs more than the work.
+- Use the shared working tree so workers see uncommitted changes.
 
-Done when: each track has a goal and an owner list, and no two writing tracks share a file.
+Done when: each track has a goal and an owner list. Tracks that share a resource run in sequence.
 
 ## 2. Write the brief
 
-- **Goal**: one outcome with a done condition the agent can check ("the 3 failing tests in `<test file>` pass").
-- **Facts**: paste what the agent cannot find fast: error text, test names, the agreed contract, paths with line numbers. The agent did not see your conversation.
+- **Target**: one outcome with an observable done condition ("`GET /items/{id}` returns 404 for an unknown id", "the 3 failing tests in `<test file>` pass").
+- **Approach**: give the agreed steps or state which decisions the worker may make. For a decision outside that scope, the worker reports `blocked` with the options.
+- **Facts**: paste what the worker cannot find fast: error text, test names, the agreed contract, paths with line numbers.
 - **Owner list**: the files it may change. All other files are read-only.
-- **Hard rules**: copy the rules that the work touches (for example: no git commands, no new package). `Explore` agents do not load the instruction files.
+- **Hard rules**: copy the rules that apply to the work (for example, no git commands or no new package). A worker may lack the project instructions.
 - **Cheap fix**: name the fix that hides the symptom and ask for the cause ("Fix the race. A longer timeout is not a fix.").
-- **Check**: the build or test command that the project instructions give for the files it changes. The agent runs it before it reports.
+- **Check**: the build or test command that the project instructions give for the files it changes. The worker runs it before it reports.
 - **Report**: this shape, at most 150 words:
 
 ```text
 Result: done | partial | blocked
 Cause: <one sentence; fix tasks only>
-Changed: <path — what changed, one line per file>
+Changed: <path:lines — what changed, one line per range>
 Checked: <command> -> <result>
-Open: <questions and risks, or "none">
+Open: <questions, options for a blocked choice, and risks, or "none">
 ```
 
 ## 3. Choose agent type, model, and effort
 
-Set `model` and `effort` on every call. Use the cheapest row that fits the track:
+For each fresh worker, use the cheapest row that fits the track.
 
-| Track | Type | Model | Effort |
+| Track | Type | Tier |
+|---|---|---|
+| Find code or a fact | Explore | small |
+| Run a build, tests, or screenshots and summarize the output | general-purpose | small |
+| Change code inside an owner list | general-purpose | standard, medium effort |
+| Review a high-risk task: auth, delete, data migration, file system writes | general-purpose | standard, high effort |
+| Unknown cause, design choices, many layers | general-purpose | strong |
+
+Use the last row only when the track needs it.
+
+| Tier | Claude Code | Codex | Other agents |
 |---|---|---|---|
-| Find code or a fact | Explore | haiku | low |
-| Run a build, tests, or screenshots and summarize the output | general-purpose | haiku | low |
-| Change code inside an owner list | general-purpose | sonnet | medium |
-| Review a high-risk task: auth, delete, data migration, file system writes | general-purpose | sonnet | high |
-| Unknown cause, design choices, many layers | general-purpose | opus | high |
+| small | `haiku`, low | newest `luna`, high | cheapest model, low |
+| standard | `sonnet`, effort of the track | newest `sol`, effort of the track | middle model, effort of the track |
+| strong | `opus`, high | newest `astra`, high | strongest model, high |
 
-Use the last row only when the track needs it. Use `fork` only when the context is too large to write down: it runs on your model, so it costs the most.
+- **Newest**: choose the highest version of the named model family available from your provider. Use another provider only when the user asks for it.
+- **Fresh worker (default)**: give the worker a self-contained brief. Set the tier's model and effort when available. In Codex, pass `fork_turns: "none"`, `model` and `reasoning_effort` to `spawn_agent`.
+- **Full-history fork**: use `fork` only when the context is too large for the brief. In Codex, pass `fork_turns: "all"` and omit both overrides to inherit the lead's model and effort.
+- If Codex exposes `fork_context` instead of `fork_turns`, use `false` for a fresh worker and `true` for a fork.
 
-**Other agents.** `Explore`, `fork`, `SendMessage`, `model`, `effort` and the haiku, sonnet and opus models are Claude Code features. In an agent without them:
+**Outside Claude Code.** `general-purpose`, `Explore`, `fork` and `SendMessage` are Claude Code names. In another agent:
 
-- Model and effort: use the agent's cheapest model for haiku, its middle model for sonnet, and its strongest model for opus. When the agent has no model choice, use its default subagent for every row.
+- `general-purpose`: use the default subagent.
 - `Explore`: use the default subagent, and write "change no files" in the brief.
-- `fork`: write the context into the brief.
-- `SendMessage` (section 4): start a new subagent with the old brief, its report, and the missing fact or decision.
-- No subagents: do the tracks yourself, one at a time, in the order of section 1.
+- `fork`: use the full-history option in the available tool. If it has no such option, put the context in the brief.
+- `SendMessage` (section 4): use the tool that starts another turn on the same worker. In Codex, use `followup_task` or, if the client exposes `send_input` instead, use that. If you cannot resume the worker, give a new worker the old brief, report and missing fact or decision.
+- No model choice: use the default subagent for every track.
+- No subagents: take the worker roles yourself, including review and final verification. Run tracks one at a time in dependency order.
 
 Before dispatch, show the user one line per track: goal, owner list, model, effort.
 
