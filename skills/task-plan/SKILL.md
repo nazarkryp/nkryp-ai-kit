@@ -9,7 +9,8 @@ argument-hint: "<feature> | continue <feature>"
 
 Arguments: `$ARGUMENTS`. When this shows a placeholder, use the text that the user wrote after the skill name.
 
-- No arguments: ask in chat what to plan, as plain text. List each plan in `docs/plans/` that has unchecked tasks, so the user can continue one. End the turn. Read nothing else and plan nothing until the user answers.
+- No arguments, and this chat discussed exactly one feature that has no plan yet (for example in a grilling session): say in one line which feature you plan, then go to **New plan** for it.
+- No arguments in any other case: ask in chat what to plan, as plain text. Name the features that this chat discussed, if there are any. List each plan in `docs/plans/` that has unchecked tasks, so the user can continue one. End the turn. Read nothing else and plan nothing until the user answers.
 - `continue` without a feature: ask in chat the same way which plan to continue.
 - `continue <feature>`: go to **Continue a plan**.
 - Any other text: go to **New plan**.
@@ -18,11 +19,13 @@ The plan file is `docs/plans/<feature>.md`, with `<feature>` in kebab-case. One 
 
 The **dispatch skill** is `dispatch-agents`, or `dispatch-agents-light` / `dispatch-agents-pro` when the user loaded one.
 
+A **settled decision** is a choice that the user made or accepted in this chat before the plan, for example in a grilling session.
+
 Where a step names `AskUserQuestion` and your agent has no such tool, ask in the chat: number the options, put the recommended option first, then end the turn and wait for the answer.
 
 ## New plan
 
-1. **Scope.** Read only the files the request names, one similar feature as an example, and the contracts the feature calls. Ask every unknown with `AskUserQuestion`. The step is done when no question is open.
+1. **Scope.** Collect the settled decisions and the facts that this chat already found, and build on them. Then read only what is still missing from: the files the request names, one similar feature as an example, and the contracts the feature calls. Ask every remaining unknown with `AskUserQuestion`. Ask about a settled decision again only when the code contradicts it, and name the contradiction. The step is done when no question is open.
 2. **Existing plan.** Look for `docs/plans/<feature>.md`. If it exists and has unchecked tasks, update it in place. Keep its checked tasks.
 3. **Slices.** Split the feature into slices. A slice is one behaviour the user can see in the app. Order the slices so the riskiest one comes first.
 4. **Tasks.** Split each slice into tasks in this order:
@@ -35,7 +38,7 @@ Where a step names `AskUserQuestion` and your agent has no such tool, ask in the
    - When you have a tool that shows a message before the turn ends (for example `send_to_user` in T3 Code), send the plan with it. Then ask with `AskUserQuestion`. Give each option a label and one sentence, and leave `preview` empty.
    - When you have no such tool, put the question under the plan with numbered options, then end the turn and wait for the answer.
 
-   When the user wants a change, update the plan, send it again, and repeat this step. After the approval, write `docs/plans/<feature>.md` with the plan file template. The step is done when the file matches the approved plan.
+   When the user wants a change, update the plan, send it again, and repeat this step. After the approval, write `docs/plans/<feature>.md` with the plan file template. The step is done when the file matches the approved plan and its Decisions section holds every settled decision.
 7. **Next action.** Give the path of the plan file and one line about the first tasks. Then ask two questions in one `AskUserQuestion` call:
    - **How the plan runs**: "Subagents" (the dispatch skill) or "Main agent only". Recommend the option that the plan supports: two or more tasks that can run at the same time favour Subagents; a few small tasks in one layer favour Main agent only.
    - **When it starts**: "Continue now (Recommended)" runs **Continue a plan** for this plan in the same session; "Not now" ends the turn with the command that starts the plan later, for example `/nkryp-ai-kit:task-plan continue <feature>`.
@@ -100,7 +103,7 @@ Execution: subagents | main agent
 One paragraph: what the user can do when the plan is done.
 
 ## Decisions
-- <decision>: <reason>
+- <decision>: <reason>. Rejected: <option the user turned down, and why>, when there is one.
 
 ## Slice 1: <behaviour>
 <tasks, then the checkpoint>
